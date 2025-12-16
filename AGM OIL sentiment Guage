@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nigerian Oil Sentiment Gauge</title>
+    <style>
+        /* --- GENERAL STYLES --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            background-color: #e4e6ec;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            padding: 30px 0;
+        }
+        .container {
+            width: 95%;
+            max-width: 1000px;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            overflow: hidden;
+        }
+        .header {
+            background-color: #212c40;
+            color: #fff;
+            padding: 25px 30px;
+        }
+        h1 {
+            margin: 0;
+            font-size: 1.8em;
+        }
+        .header p {
+            margin-top: 5px;
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+        /* --- MAIN LAYOUT (Flexbox for Inputs & Gauge) --- */
+        .main-content {
+            display: flex;
+            padding: 30px;
+            gap: 40px;
+        }
+        .input-panel, .output-panel, .interpretation-key {
+            flex: 1;
+            min-width: 300px;
+        }
+        .input-panel {
+            flex-basis: 35%; /* Make input smaller */
+        }
+        .visual-area {
+            flex-basis: 40%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        h2 {
+            color: #212c40;
+            border-bottom: 2px solid #ddd;
+            padding-bottom: 8px;
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        /* --- INPUT STYLES --- */
+        .input-group {
+            margin-bottom: 25px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #555;
+            font-size: 1em;
+        }
+        .option-group {
+            display: flex;
+            gap: 15px;
+        }
+        .option-group input[type="radio"] {
+            display: none;
+        }
+        .radio-label {
+            padding: 8px 15px;
+            border-radius: 20px;
+            border: 2px solid #ccc;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            font-size: 0.9em;
+            color: #555;
+        }
+        .radio-label:hover {
+            border-color: #007bff;
+        }
+        /* Checked state colors */
+        input[value="Rising"]:checked + .radio-label {
+            background-color: #f44336; /* Red */
+            color: white;
+            border-color: #f44336;
+        }
+        input[value="Falling"]:checked + .radio-label {
+            background-color: #4CAF50; /* Green */
+            color: white;
+            border-color: #4CAF50;
+        }
+        #nairaMove {
+            width: 100%;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+            font-size: 1em;
+            margin-top: 5px;
+        }
+
+        /* --- VISUAL GAUGE STYLES (Placeholder) --- */
+        .gauge-container {
+            width: 300px;
+            height: 300px;
+            position: relative;
+            border-radius: 50%;
+            overflow: hidden; /* Important for quadrants */
+        }
+        /* Quadrant Colors using Overlays */
+        .quadrant {
+            position: absolute;
+            width: 50%;
+            height: 50%;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            font-size: 1.1em;
+        }
+        /* Q1: Top Right (Extreme Buy) */
+        .q1 { top: 0; right: 0; background-color: #38761D; }
+        /* Q2: Bottom Right (Sell) */
+        .q2 { bottom: 0; right: 0; background-color: #CC0000; }
+        /* Q3: Bottom Left (Extreme Sell) */
+        .q3 { bottom: 0; left: 0; background-color: #A61C00; }
+        /* Q4: Top Left (Buy) */
+        .q4 { top: 0; left: 0; background-color: #6AA84F; }
+
+        /* --- Needle (Crucial for Animation - Simplified CSS) --- */
+        .needle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 5px;
+            height: 150px; /* Length of the needle */
+            background-color: gold; /* The yellow center point */
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+        /* The actual needle arm - uses :before for the arrow shape */
+        .needle::before {
+            content: '';
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            width: 4px;
+            height: 120px;
+            background-color: #212c40; /* Needle Color */
+            transform: translate(-50%, 0);
+            transform-origin: bottom center;
+            transition: transform 0.5s ease-out; /* Smooth movement */
+            /* Initial rotation set to point to Q4 (Falling RR, Rising L) */
+            transform: translate(-50%, 0) rotate(-45deg); 
+        }
+
+        /* --- OUTPUT STYLES --- */
+        .output-panel {
+            padding-top: 30px;
+            border-top: 1px solid #eee;
+        }
+        .output-group p {
+            margin: 10px 0;
+            font-size: 1.05em;
+        }
+        .score {
+            font-weight: bold;
+            color: #007bff;
+        }
+        #finalSentiment {
+            font-size: 1.8em;
+            font-weight: 900;
+            padding: 10px 0;
+            margin-top: 15px;
+        }
+        .bullish { color: #38761D; } /* Dark Green */
+        .bearish { color: #A61C00; } /* Dark Red */
+        .neutral { color: #ff9800; } /* Orange */
+
+        /* --- KEY STYLES --- */
+        .interpretation-key table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+        .interpretation-key th, .interpretation-key td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+        .interpretation-key th {
+            background-color: #f2f2f2;
+        }
+
+        /* --- RESPONSIVENESS --- */
+        @media (max-width: 900px) {
+            .main-content {
+                flex-direction: column;
+            }
+            .input-panel, .visual-area {
+                flex-basis: auto;
+                min-width: unset;
+            }
+            .visual-area {
+                order: -1; /* Move the visual to the top on small screens */
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Nigerian Oil Sentiment Gauge (Global + Local)</h1>
+        <p>Real-time sentiment tool based on Macro-Liquidity Quadrant analysis adjusted for USD/NGN dynamics.</p>
+    </div>
+
+    <div class="main-content">
+        <div class="input-panel">
+            <h2>Input Panel</h2>
+            
+            <div class="input-group">
+                <label>1. Real Rates (RR) Move:</label>
+                <div class="option-group">
+                    <input type="radio" id="rrRising" name="rrMove" value="Rising" checked onchange="calculateSentiment()">
+                    <label for="rrRising" class="radio-label">Rising</label>
+                    <input type="radio" id="rrFalling" name="rrMove" value="Falling" onchange="calculateSentiment()">
+                    <label for="rrFalling" class="radio-label">Falling</label>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>2. Liquidity (L) Move:</label>
+                <div class="option-group">
+                    <input type="radio" id="lRising" name="liquidityMove" value="Rising" onchange="calculateSentiment()">
+                    <label for="lRising" class="radio-label">Rising</label>
+                    <input type="radio" id="lFalling" name="liquidityMove" value="Falling" checked onchange="calculateSentiment()">
+                    <label for="lFalling" class="radio-label">Falling</label>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>3. USD/NGN Expected Move (%):</label>
+                <p style="font-size:0.85em; margin-top:-5px; color:#666;">e.g., Enter **3** for +3% weakening, **-2** for -2% strengthening.</p>
+                <input type="number" step="0.01" id="nairaMove" value="0" onchange="calculateSentiment()">
+            </div>
+
+            <div class="output-panel">
+                <h2>Output Panel</h2>
+                <div class="output-group">
+                    <p>Global Quadrant: <span id="quadrant" class="score">--</span></p>
+                    <p>Global Signal: <span id="globalSignal" class="score">--</span></p>
+                    <p>Global Score: <span id="globalScore" class="score">--</span></p>
+                    <hr style="border-top: 1px dashed #ccc;">
+                    <p>FX Adjustment: <span id="fxAdjustment" class="score">--</span></p>
+                    <p>FX Factor: <span id="fxFactor" class="score">--</span></p>
+                    <p>Local Score: <span id="localScore" class="score">--</span></p>
+                    <div id="finalSentiment" class="sentiment">Awaiting Input...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="visual-area">
+            <h2>Visual Gauge</h2>
+            <div class="gauge-container">
+                <div class="quadrant q1">Q1<br>Extreme Buy</div>
+                <div class="quadrant q4">Q4<br>Buy</div>
+                <div class="quadrant q2">Q2<br>Sell</div>
+                <div class="quadrant q3">Q3<br>Extreme Sell</div>
+
+                <div id="needle" class="needle"></div>
+            </div>
+            <p style="font-size:0.9em; margin-top:20px; text-align: center; color:#555;">
+                <span style="color:#f44336;">Clockwise: Naira Weakens (Bullish)</span> | 
+                <span style="color:#4CAF50;">Counter-CW: Naira Strengthens (Bearish)</span>
+            </p>
+        </div>
+    </div>
+    
+    <div class="interpretation-key" style="padding: 0 30px 30px;">
+        <h2>Interpretation Key</h2>
+        <table>
+            <tr>
+                <th>Quadrant</th>
+                <th>RR Move</th>
+                <th>L Move</th>
+                <th>Base Signal</th>
+                <th>Rationale</th>
+            </tr>
+            <tr>
+                <td>Q1</td>
+                <td>Rising</td>
+                <td>Rising</td>
+                <td>Extreme Buy</td>
+                <td>Ample liquidity pushes money into risk assets despite higher rates.</td>
+            </tr>
+            <tr>
+                <td>Q2</td>
+                <td>Rising</td>
+                <td>Falling</td>
+                <td>Sell</td>
+                <td>Tightening reduces demand; oil declines globally.</td>
+            </tr>
+            <tr>
+                <td>Q3</td>
+                <td>Falling</td>
+                <td>Falling</td>
+                <td>Extreme Sell</td>
+                <td>Risk-off dominates; oil underperforms.</td>
+            </tr>
+            <tr>
+                <td>Q4</td>
+                <td>Falling</td>
+                <td>Rising</td>
+                <td>Buy</td>
+                <td>Cheap borrowing + rising liquidity fuels reflation, oil rebounds.</td>
+            </tr>
+        </table>
+    </div>
+</div>
+
+<script>
+    // --- CORE LOGIC FUNCTION (Back End) ---
+    function calculateSentiment() {
+        // --- 1. Get Inputs ---
+        const rrMove = document.querySelector('input[name="rrMove"]:checked').value;
+        const liquidityMove = document.querySelector('input[name="liquidityMove"]:checked').value;
+        // Convert percentage input to decimal (e.g., 3 -> 0.03)
+        const nairaMovePercentage = parseFloat(document.getElementById('nairaMove').value) / 100; 
+
+        // --- 2. Define Global Quadrants and Base Scores ---
+        const quadrantData = {
+            "Rising_Rising": { score: 10, signal: "Extreme Buy (Liquidity-Driven)", quadrant: "Q1", baseAngle: 45 },    
+            "Rising_Falling": { score: -5, signal: "Sell (Tightening Shock)", quadrant: "Q2", baseAngle: 135 },        
+            "Falling_Falling": { score: -10, signal: "Extreme Sell (Risk-Off)", quadrant: "Q3", baseAngle: 225 },      
+            "Falling_Rising": { score: 5, signal: "Buy (Reflation / Cheap Borrowing)", quadrant: "Q4", baseAngle: 315 } 
+        };
+
+        const globalKey = `${rrMove}_${liquidityMove}`;
+        const globalResult = quadrantData[globalKey];
+
+        if (!globalResult) return; // Should not happen
+
+        const globalScore = globalResult.score;
+        const globalSignal = globalResult.signal;
+        const quadrant = globalResult.quadrant;
+        const baseAngle = globalResult.baseAngle; // Starting angle for the needle
+
+        // --- 3. FX Adjustment (Local Layer) ---
+        const fxChange = nairaMovePercentage; 
+        let localScore;
+        let localAdjustmentSignal;
+        let fxAdjustmentFactor = 1;
+        let fxRotation = 0; // Rotation change due to FX
+
+        if (fxChange === 0) {
+            localScore = globalScore;
+            localAdjustmentSignal = "FX Stable (0.0% change)";
+        } else {
+            fxAdjustmentFactor = (1 + fxChange);
+            localScore = globalScore * fxAdjustmentFactor;
+            localAdjustmentSignal = `USD/NGN Change: ${(fxChange * 100).toFixed(2)}%`;
+            
+            // Map FX change to a small rotation (e.g., 1% FX change = 5 degrees rotation)
+            // Positive FX change (Weakening Naira) is clockwise rotation (positive angle)
+            // Negative FX change (Strengthening Naira) is counter-clockwise (negative angle)
+            fxRotation = fxChange * 5 * (globalScore > 0 ? 1 : -1) * (fxChange > 0 ? 1 : -1);
+        }
+
+        // --- 4. Update Output Panel ---
+        document.getElementById('quadrant').textContent = `${quadrant} (${rrMove} RR / ${liquidityMove} L)`;
+        document.getElementById('globalSignal').textContent = globalSignal;
+        document.getElementById('globalScore').textContent = globalScore.toFixed(2);
+        
+        document.getElementById('fxAdjustment').textContent = localAdjustmentSignal;
+        document.getElementById('fxFactor').textContent = fxAdjustmentFactor.toFixed(4);
+        document.getElementById('localScore').textContent = localScore.toFixed(4);
+
+        const finalSentimentElement = document.getElementById('finalSentiment');
+        finalSentimentElement.textContent = ""; 
+        finalSentimentElement.className = "sentiment"; 
+
+        if (localScore > 0.001) {
+            finalSentimentElement.textContent = `FINAL SENTIMENT: BULLISH`;
+            finalSentimentElement.classList.add('bullish');
+        } else if (localScore < -0.001) {
+            finalSentimentElement.textContent = `FINAL SENTIMENT: BEARISH`;
+            finalSentimentElement.classList.add('bearish');
+        } else {
+            finalSentimentElement.textContent = `FINAL SENTIMENT: NEUTRAL`;
+            finalSentimentElement.classList.add('neutral');
+        }
+        
+        // --- 5. Update Visual Needle (The Front End Goal) ---
+        const finalAngle = baseAngle + fxRotation;
+        const needleElement = document.getElementById('needle').querySelector('::before') || document.styleSheets[0].cssRules[71].style;
+        
+        // This is a simplified way to rotate the needle in the CSS
+        // For a full, reliable implementation, you'd use a JavaScript library or SVG
+        const needleArm = document.querySelector('.needle::before'); 
+        if (needleArm) {
+            needleArm.style.transform = `translate(-50%, 0) rotate(${finalAngle}deg)`;
+        } else {
+            // Fallback for direct manipulation of the initial CSS rule if available
+            const styleSheet = document.styleSheets[0];
+            const rule = Array.from(styleSheet.cssRules).find(r => r.selectorText === '.needle::before');
+            if (rule) {
+                rule.style.transform = `translate(-50%, 0) rotate(${finalAngle}deg)`;
+            }
+        }
+    }
+
+    // Set initial values and calculate on load
+    window.onload = calculateSentiment;
+    
+</script>
+
+</body>
+</html>
